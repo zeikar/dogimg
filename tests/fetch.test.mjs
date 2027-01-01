@@ -26,7 +26,7 @@ test("returns response html when status and content-type are valid", async () =>
       ok: true,
       status: 200,
       headers: new Headers({ "content-type": "text/html; charset=utf-8" }),
-      text: async () => "<html><body>Hello</body></html>",
+      arrayBuffer: async () => new TextEncoder().encode("<html><body>Hello</body></html>"),
     };
   };
 
@@ -64,13 +64,69 @@ test("throws when content-type is not html", async () => {
   );
 });
 
+// "한글" in EUC-KR and "日本" in Shift_JIS.
+const EUC_KR_TITLE = Buffer.from([0xc7, 0xd1, 0xb1, 0xdb]);
+const SHIFT_JIS_TITLE = Buffer.from([0x93, 0xfa, 0x96, 0x7b]);
+
+const fetchBytes = (contentType, ...parts) => {
+  undici.fetch = async () =>
+    new Response(Buffer.concat(parts.map((part) => Buffer.from(part))), {
+      headers: { "content-type": contentType },
+    });
+  return fetchHTML("https://example.com");
+};
+
+test("decodes a page in the charset its header declares", async () => {
+  assert.equal(
+    await fetchBytes("text/html; charset=ks_c_5601-1987", "<title>", EUC_KR_TITLE),
+    "<title>한글"
+  );
+});
+
+test("decodes a page in the charset its meta tag declares", async () => {
+  const short = '<meta charset="euc-kr"><title>';
+  assert.equal(await fetchBytes("text/html", short, EUC_KR_TITLE), `${short}한글`);
+
+  const long = '<META http-equiv="Content-Type" content="text/html; charset=Shift_JIS"><title>';
+  assert.equal(await fetchBytes("text/html", long, SHIFT_JIS_TITLE), `${long}日本`);
+});
+
+test("reads a page as utf-8 when its charset is missing, unknown or impossible", async () => {
+  assert.equal(await fetchBytes("text/html", "<title>한글"), "<title>한글");
+  assert.equal(await fetchBytes("text/html; charset=nope", "<title>한글"), "<title>한글");
+  // A tag readable as ASCII can't be in a UTF-16 page, whatever it is called.
+  for (const charset of ["utf-16", "unicode", "ucs-2"]) {
+    const page = `<meta charset="${charset}"><title>한글`;
+    assert.equal(await fetchBytes("text/html", page), page);
+  }
+});
+
+test("lets a byte order mark overrule what the page declares", async () => {
+  assert.equal(
+    await fetchBytes("text/html; charset=euc-kr", [0xef, 0xbb, 0xbf], "<title>한글"),
+    "<title>한글"
+  );
+});
+
+test("takes the charset only from a tag that declares it", async () => {
+  const page =
+    '<!-- <meta charset="euc-kr"> --><meta name="description" content="about charset=euc-kr">' +
+    '<meta charset="utf-8"><title>한글';
+  assert.equal(await fetchBytes("text/html", page), page);
+});
+
+test("falls through to the meta tag when the header's charset is unknown", async () => {
+  const head = '<meta charset="euc-kr"><title>';
+  assert.equal(await fetchBytes("text/html; charset=nope", head, EUC_KR_TITLE), `${head}한글`);
+});
+
 test("limits returned html size to 2,000,000 characters", async () => {
   const oversized = "a".repeat(2_500_000);
   undici.fetch = async () => ({
     ok: true,
     status: 200,
     headers: new Headers({ "content-type": "text/html" }),
-    text: async () => oversized,
+    arrayBuffer: async () => new TextEncoder().encode(oversized),
   });
 
   const html = await fetchHTML("https://example.com");

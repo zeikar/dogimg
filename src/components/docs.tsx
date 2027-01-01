@@ -23,11 +23,12 @@ const RESPONSES = [
     status: "200",
     body: (
       <>
-        When the page can&apos;t be fetched or isn&apos;t HTML, you still get an
-        image: a plain card carrying the hostname, cached for five minutes at
-        most. It is marked with an <Code>x-dogimg-fallback: 1</Code> header. A
-        hostname that resolves to a private or local address, or a redirect
-        that leads to one, is refused this way too.
+        When the page can&apos;t be fetched, isn&apos;t HTML or has text that
+        can&apos;t be drawn (some Arabic can&apos;t), you still get an image: a
+        plain card carrying the hostname, cached for five minutes at most. It is
+        marked with an <Code>x-dogimg-fallback: 1</Code> header. A hostname that
+        resolves to a private or local address, or a redirect that leads to one,
+        is refused this way too.
       </>
     ),
   },

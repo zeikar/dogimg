@@ -76,10 +76,11 @@ export async function generateMetadata() {
   CDN. After that day, the next request still gets the old card while a fresh
   one is drawn behind it. Apps that show link previews keep their own copy on
   top of that.
-- `200`, when the page can't be fetched or isn't HTML: still an image, a plain
-  card carrying the hostname, cached for five minutes at most. It is marked
-  with an `x-dogimg-fallback: 1` header. A hostname that resolves to a private
-  or local address, or a redirect that leads to one, is refused this way too.
+- `200`, when the page can't be fetched, isn't HTML or has text that can't be
+  drawn (some Arabic can't): still an image, a plain card carrying the
+  hostname, cached for five minutes at most. It is marked with an
+  `x-dogimg-fallback: 1` header. A hostname that resolves to a private or local
+  address, or a redirect that leads to one, is refused this way too.
 - `400`: The `url` isn't http(s), has no hostname, or names a private or local
   address.
 - `500`: Failed to generate image
@@ -101,8 +102,8 @@ npx dogimg https://github.com -o card.png
 
 It asks `https://dogimg.vercel.app` for the card, so the page still has to be
 public. Unlike the `curl` above, it saves nothing when the API answers with an
-error, and it exits with 1 and a warning when the page couldn't be read and the
-file is the plain fallback card. Requires Node.js 22 or later.
+error, and it exits with 1 and a warning when the page couldn't be read or drawn
+and the file is the plain fallback card. Requires Node.js 22 or later.
 
 npm: [dogimg](https://www.npmjs.com/package/dogimg)
 

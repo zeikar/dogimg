@@ -80,7 +80,7 @@ export async function run(args) {
 
   if (response.headers.get(FALLBACK_HEADER) === "1") {
     console.error(
-      `dogimg: couldn't read ${target}, so ${output} is a plain fallback card ` +
+      `dogimg: couldn't make a card from ${target}, so ${output} is a plain fallback card ` +
         "carrying only the hostname."
     );
     return 1;

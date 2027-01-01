@@ -15,8 +15,8 @@ Exit codes:
 - `0`: the card was saved.
 - `1`: something went wrong, and the message says what: bad arguments, a failed
   request, an error from the API, or a file that couldn't be written. Also when
-  the page couldn't be read and the saved file is a plain fallback card carrying
-  only the hostname.
+  the page couldn't be read or drawn and the saved file is a plain fallback card
+  carrying only the hostname.
 
 Requires Node.js 22 or later. To put the card in an `og:image` tag without
 saving it, see the [project README](https://github.com/zeikar/dogimg#readme).

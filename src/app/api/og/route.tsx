@@ -173,12 +173,22 @@ function OgCard({
   );
 }
 
-// A crawler that gets a 500 shows nothing at all, so a failed lookup still
-// renders a card — just a bare one built from the hostname.
+// An ImageResponse draws while it is being sent, when it is too late to answer
+// with anything else. Drawing it to the end first lets a failure be caught,
+// such as the Arabic text @vercel/og can't shape.
+async function renderCard(
+  ...args: ConstructorParameters<typeof ImageResponse>
+) {
+  const image = new ImageResponse(...args);
+  return new Response(await image.arrayBuffer(), { headers: image.headers });
+}
+
+// A crawler that gets a 500 shows nothing at all, so a page that can't be read
+// or drawn still gets a card — just a bare one built from the hostname.
 async function renderFallbackCard(url: string) {
   const hostnameLabel = getHostnameLabel(url);
 
-  return new ImageResponse(
+  return renderCard(
     (
       <OgCard
         siteName=""
@@ -237,19 +247,32 @@ export async function GET(req: NextRequest) {
         `iconColor=${favicon.color ? Object.values(favicon.color).join(",") : "none"}`
     );
 
-    return new ImageResponse(
-      (
-        <OgCard
-          siteName={siteName}
-          hostnameLabel={hostnameLabel}
-          title={title}
-          description={description}
-          favicon={favicon.src}
-          palette={palette}
-        />
-      ),
-      { ...IMAGE_SIZE, fonts, headers: { "cache-control": CARD_CACHE_CONTROL } }
-    );
+    const render = (icon: string) =>
+      renderCard(
+        (
+          <OgCard
+            siteName={siteName}
+            hostnameLabel={hostnameLabel}
+            title={title}
+            description={description}
+            favicon={icon}
+            palette={palette}
+          />
+        ),
+        { ...IMAGE_SIZE, fonts, headers: { "cache-control": CARD_CACHE_CONTROL } }
+      );
+
+    try {
+      return await render(favicon.src);
+    } catch (e) {
+      if (!favicon.src) {
+        throw e;
+      }
+      // A broken icon must not cost the card its title. Cut short because the
+      // message can quote the whole data URL.
+      console.warn(`[og] drawing ${url} again without its icon: ${String(e).slice(0, 200)}`);
+      return await render("");
+    }
   } catch (e) {
     console.error(`[og] falling back to a bare card for ${url}:`, e);
 

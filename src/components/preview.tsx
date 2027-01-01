@@ -10,7 +10,7 @@ interface PreviewImageProps {
   isExample: boolean;
   // Told which requested card made it to the screen, so the snippets beside it
   // never offer a tag for a URL that produced no card. Empty for a fallback
-  // card: the page behind it was never read.
+  // card: it says nothing about the page.
   onShown: (url: string) => void;
 }
 
@@ -138,7 +138,7 @@ const PreviewImage: React.FC<PreviewImageProps> = ({ url, attempt, isExample, on
       failure.reason || "The request didn't go through. Try again in a moment."
     }`;
   } else if (displayed.fallback) {
-    status = `DOGimg couldn't read ${describeUrl(displayed.url)}, so this is the plain card it falls back to. Check the address, and that the page is public and answers with HTML.`;
+    status = `DOGimg couldn't make a card from ${describeUrl(displayed.url)}, so this is the plain card it falls back to. Check the address, and that the page is public and answers with HTML.`;
   }
 
   return (

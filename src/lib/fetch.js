@@ -3,6 +3,7 @@ import { isIP } from "node:net";
 // Reached through the module object rather than destructured, so that tests
 // can stub undici.fetch the way they would stub a global.
 import undici from "undici";
+import { parse } from "node-html-parser";
 import {
   InvalidTargetUrlError,
   assertPublicHttpUrl,
@@ -90,6 +91,53 @@ export async function fetchPublicUrl(url, init) {
   return fetchWithBrowserHeaders(url, init);
 }
 
+// Browsers look for the tag in the first 1024 bytes, but pages that put it
+// later still work in them, so this looks a little further.
+const CHARSET_SCAN_BYTES = 4096;
+const CHARSET_PATTERN = /charset\s*=\s*["']?([\w-]+)/i;
+
+function findMetaCharset(bytes) {
+  const head = new TextDecoder("latin1").decode(bytes.subarray(0, CHARSET_SCAN_BYTES));
+  for (const tag of parse(head).querySelectorAll("meta")) {
+    const charset =
+      tag.getAttribute("charset") ||
+      (tag.getAttribute("http-equiv")?.trim().toLowerCase() === "content-type" &&
+        CHARSET_PATTERN.exec(tag.getAttribute("content") || "")?.[1]);
+    if (charset) {
+      return charset;
+    }
+  }
+  return "";
+}
+
+// null for a charset that is missing or that there is no decoder for.
+function createDecoder(charset) {
+  try {
+    return charset ? new TextDecoder(charset) : null;
+  } catch {
+    return null;
+  }
+}
+
+// Older Korean and Japanese sites still serve EUC-KR and Shift_JIS, which
+// response.text() would read as UTF-8 regardless of what they declare. The
+// order is the browsers': byte order mark, header, meta tag.
+function decodeHTML(bytes, contentType) {
+  const utf8 = new TextDecoder();
+  if (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) {
+    return utf8.decode(bytes);
+  }
+
+  const declared = createDecoder(CHARSET_PATTERN.exec(contentType)?.[1]);
+  if (declared) {
+    return declared.decode(bytes);
+  }
+
+  const meta = createDecoder(findMetaCharset(bytes));
+  // A tag readable as ASCII can't be in a UTF-16 page.
+  return (meta && !meta.encoding.startsWith("utf-16") ? meta : utf8).decode(bytes);
+}
+
 // get html from url
 export const fetchHTML = async (url) => {
   const controller = new AbortController();
@@ -107,7 +155,7 @@ export const fetchHTML = async (url) => {
       throw new Error(`Invalid content-type: ${contentType || "unknown"}`);
     }
 
-    const html = await response.text();
+    const html = decodeHTML(new Uint8Array(await response.arrayBuffer()), contentType);
     // Keep memory usage stable for very large pages.
     return html.slice(0, 2_000_000);
   } finally {

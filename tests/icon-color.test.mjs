@@ -300,11 +300,14 @@ test("abandons a decompression bomb as soon as it outgrows the header", () => {
   }
 });
 
-test("stops collecting SVG colors once it has enough", () => {
-  const svg = new TextEncoder().encode(`<svg>${"<p style='fill:a;'/>".repeat(100_000)}</svg>`);
-  const before = process.memoryUsage().heapUsed;
-  assert.equal(getDominantIconColor(svg, "image/svg+xml"), null);
-  assert.ok(process.memoryUsage().heapUsed - before < 20 * 1024 * 1024);
+test("stops collecting SVG colors once it has enough", (t) => {
+  const svg = new TextEncoder().encode(`<svg>${"<p style='fill:red'/>".repeat(100_000)}</svg>`);
+  // matchAll runs the pattern through exec once for every match it is asked for.
+  const exec = t.mock.method(RegExp.prototype, "exec");
+  assert.deepEqual(getDominantIconColor(svg, "image/svg+xml"), { r: 255, g: 0, b: 0 });
+
+  const matches = exec.mock.calls.filter((call) => call.this.global).length;
+  assert.ok(matches > 0 && matches < 10_000, `read ${matches} matches`);
 });
 
 test("reads colors from SVG stylesheets and ignores how often white is declared", () => {
