@@ -2,6 +2,7 @@ import { fetchPublicUrl } from "@/lib/fetch";
 import { InvalidTargetUrlError } from "@/lib/target-url";
 import { isRenderableIconHref } from "@/lib/icon-href";
 import { detectIconMimeType } from "@/lib/icon-mime";
+import { MAX_PIXELS, getImageSize } from "@/lib/image-size";
 import { getDominantIconColor } from "@/lib/icon-color";
 import type { Response as UndiciResponse } from "undici";
 
@@ -120,6 +121,11 @@ async function fetchFavicon(imageUrl: string) {
 
     const mimeType = detectIconMimeType(bytes, contentType);
     if (!mimeType) {
+      return NO_FAVICON;
+    }
+
+    const size = getImageSize(bytes, mimeType);
+    if (mimeType !== "image/svg+xml" && !(size && size.width * size.height <= MAX_PIXELS)) {
       return NO_FAVICON;
     }
 

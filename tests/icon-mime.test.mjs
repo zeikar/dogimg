@@ -27,3 +27,14 @@ test("takes the header's word for an svg that opens with a long comment", () => 
   const svg = text(`<!-- ${"license ".repeat(100)}--><svg>`);
   assert.equal(detectIconMimeType(svg, "image/svg+xml; charset=utf-8"), "image/svg+xml");
 });
+
+test("refuses an svg that would be drawn wrong or hides another image", () => {
+  const svg = (body) => detectIconMimeType(text(`<svg>${body}</svg>`), "image/svg+xml");
+  assert.equal(svg('<rect fill="var(--brand)"/>'), "");
+  assert.equal(svg('<image href="data:image/png;base64,AAAA"/>'), "");
+  assert.equal(svg('<svg:image href="x"/>'), "");
+  assert.equal(svg('<filter><feImage href="x"/></filter>'), "");
+  assert.equal(svg('<a-b:feImage xmlns:a-b="http://www.w3.org/2000/svg" href="x"/>'), "");
+  assert.equal(svg('<rect fill="red"/>'), "image/svg+xml");
+  assert.equal(svg('<rect fill="var(--brand, #000)"/>'), "image/svg+xml");
+});

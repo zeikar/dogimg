@@ -1,3 +1,8 @@
+// What @vercel/og gets wrong in an SVG: it draws a var() with no fallback as
+// nothing, and an <image>, a <feImage> or an entity can hide a picture whose
+// size was never checked. Any namespace prefix may come before the name.
+const UNSAFE_SVG = /var\(\s*[\w-]+\s*\)|<[^\s<>/]*image\b|<!ENTITY/i;
+
 const startsWith = (bytes, signature) =>
   signature.every((byte, index) => bytes[index] === byte);
 
@@ -19,7 +24,7 @@ export function detectIconMimeType(bytes, contentType) {
   // SVG has no signature, and a long comment can push its root element out of
   // reach, so here the header counts too.
   if (/<svg[\s>]/i.test(head) || /^\s*image\/svg\+xml/i.test(contentType)) {
-    return "image/svg+xml";
+    return UNSAFE_SVG.test(new TextDecoder().decode(bytes)) ? "" : "image/svg+xml";
   }
 
   return "";
