@@ -5,6 +5,12 @@ on:
     branches: [master]
   pull_request:
 
+# A newer push makes a running check moot, except on master, where it would
+# cancel a deploy.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -28,3 +34,27 @@ jobs:
       - run: npm test
 
       - run: npm run build
+
+      # The home page alone, for GitHub Pages. Vercel builds the API from the
+      # same push.
+      - run: npm run build:site
+
+      # Only here: a copy made with the Deploy button has no Pages site.
+      - if: github.ref == 'refs/heads/master' && github.repository == 'zeikar/dogimg'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: out
+
+  deploy:
+    if: github.ref == 'refs/heads/master' && github.repository == 'zeikar/dogimg'
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

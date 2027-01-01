@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { SITE_URL } from "@/lib/og-url";
+import { BASE_PATH, SITE_URL } from "@/lib/og-url";
 
 // Laid out like the header of a card: icon tile, site name, hostname.
 export default function Navbar() {
@@ -7,11 +7,11 @@ export default function Navbar() {
     <header className="flex items-center justify-between gap-4 py-5 sm:py-6">
       <div className="flex items-center gap-3">
         <span className="flex size-12 items-center justify-center rounded-xl border border-line bg-white">
-          <Image src="/dog.svg" alt="" width={30} height={30} />
+          <Image src={`${BASE_PATH}/dog.svg`} alt="" width={30} height={30} />
         </span>
         <span className="leading-tight">
           <span className="block text-lg font-bold tracking-tight">DOGimg</span>
-          <span className="block text-sm text-muted">{new URL(SITE_URL).host}</span>
+          <span className="block text-sm text-muted">{SITE_URL.replace(/^https?:\/\//, "")}</span>
         </span>
       </div>
 
@@ -25,7 +25,7 @@ export default function Navbar() {
           target="_blank"
           rel="noreferrer"
         >
-          <Image src="/github-mark.svg" alt="" width={20} height={20} />
+          <Image src={`${BASE_PATH}/github-mark.svg`} alt="" width={20} height={20} />
           GitHub
         </a>
       </nav>

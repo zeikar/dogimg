@@ -1,5 +1,5 @@
 import React from "react";
-import { SITE_URL } from "@/lib/og-url";
+import { API_URL } from "@/lib/og-url";
 
 const Code = ({ children }: { children: React.ReactNode }) => (
   <code className="font-mono text-[0.9em] text-ink">{children}</code>
@@ -60,7 +60,7 @@ export function ApiReference() {
       </p>
 
       <pre className="mt-6 overflow-x-auto rounded-xl bg-ink p-4 font-mono text-sm leading-relaxed text-white/90">
-        <code>{`GET ${SITE_URL}/api/og?url={page URL}`}</code>
+        <code>{`GET ${API_URL}/api/og?url={page URL}`}</code>
       </pre>
 
       {/* min-w-0: a grid column otherwise grows to fit its widest code line. */}
@@ -83,7 +83,7 @@ export function ApiReference() {
 
           <h3 className="mt-8 text-lg font-bold tracking-tight">From the command line</h3>
           <pre className="mt-3 overflow-x-auto rounded-xl bg-ink p-4 font-mono text-sm leading-relaxed text-white/90">
-            <code>{`curl "${SITE_URL}/api/og?url=https://github.com" \\\n  --output og.png`}</code>
+            <code>{`curl "${API_URL}/api/og?url=https://github.com" \\\n  --output og.png`}</code>
           </pre>
         </div>
 

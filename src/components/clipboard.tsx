@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { SITE_URL, getOgImageUrl } from "@/lib/og-url";
+import { API_URL, getOgImageUrl } from "@/lib/og-url";
 
 interface ClipboardProps {
   // Empty until the visitor generates a card of their own.
@@ -24,7 +24,7 @@ const SNIPPETS = {
   return {
     openGraph: {
       images: [
-        \`${SITE_URL}/api/og?url=\${encodeURIComponent(pageUrl)}\`,
+        \`${API_URL}/api/og?url=\${encodeURIComponent(pageUrl)}\`,
       ],
     },
   };
@@ -116,6 +116,10 @@ const Clipboard: React.FC<ClipboardProps> = ({ url }) => {
             href={getOgImageUrl(url)}
             target="_blank"
             rel="noreferrer"
+            // Google Analytics listens on the document for clicks that leave the
+            // site, and would record the address the visitor typed in.
+            onClick={(event) => event.stopPropagation()}
+            onAuxClick={(event) => event.stopPropagation()}
           >
             {getOgImageUrl(url)}
           </a>

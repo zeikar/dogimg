@@ -1,9 +1,8 @@
 import "@/styles/globals.css";
 import type { AppProps } from "next/app";
-import { Analytics } from "@vercel/analytics/react";
 import Head from "next/head";
 import localFont from "next/font/local";
-import { SITE_URL, getOgImageUrl } from "@/lib/og-url";
+import { BASE_PATH, SITE_URL, getOgImageUrl } from "@/lib/og-url";
 
 const SITE_HOME = `${SITE_URL}/`;
 const SITE_OG_IMAGE = getOgImageUrl(SITE_HOME);
@@ -50,21 +49,20 @@ export default function App({ Component, pageProps }: AppProps) {
         <link rel="canonical" href={SITE_HOME} />
         {/* A PNG on a solid background: iOS ignores an SVG here, and paints
             transparency black, which would hide a black dog. */}
-        <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+        <link rel="apple-touch-icon" href={`${BASE_PATH}/apple-touch-icon.png`} />
         <meta name="theme-color" content="#67e8f9" />
         <meta name="msapplication-TileColor" content="#67e8f9" />
-        <meta name="msapplication-TileImage" content="/dog.svg" />
+        <meta name="msapplication-TileImage" content={`${BASE_PATH}/dog.svg`} />
         <meta name="application-name" content="DOGimg" />
         <meta name="apple-mobile-web-app-title" content="DOGimg" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         {/* The type keeps DOGimg's own card on the SVG: untyped, the parser
             ranks the 180px touch icon above it. */}
-        <link rel="icon" type="image/svg+xml" href="/dog.svg" />
+        <link rel="icon" type="image/svg+xml" href={`${BASE_PATH}/dog.svg`} />
       </Head>
       <div className={notoSans.className}>
         <Component {...pageProps} />
       </div>
-      <Analytics />
     </>
   );
 }

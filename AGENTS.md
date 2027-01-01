@@ -11,8 +11,9 @@ Pages Router).
 
 ## Layout
 
-- `src/app/api/og/route.tsx`: the endpoint. App Router, Node.js runtime, and the
-  only App Router file.
+- `src/app/api/og/route.server.tsx`: the endpoint. App Router, Node.js runtime,
+  and the only App Router file. `.server.tsx` is what keeps it out of the static
+  export (`pageExtensions` in `next.config.js`).
 - `src/pages/`, `src/components/`: the home page (Pages Router).
 - `src/lib/`: everything with tests. URL guard (`target-url.js`), fetching
   (`fetch.js`), metadata (`parser.js`), card palette and title (`og-card.ts`),
@@ -21,6 +22,17 @@ Pages Router).
 - `cli/`: the `dogimg` npm package (`npx dogimg <url>`), a thin client of the
   hosted API with its own `package.json`. Tested by `tests/cli.test.mjs`.
 
+## Hosting
+
+A push to `master` ships both halves. CI exports the page (`build:site`) to
+GitHub Pages at `https://zeikar.dev/dogimg/`, and Vercel builds the API at
+`https://dogimg.vercel.app/api/og`. That API address sits in other people's
+`og:image` tags, so it must not move or redirect.
+
+A copy on someone's own Vercel serves the page and the API from one origin, so
+both builds have to work. Files from `public/` need `BASE_PATH`
+(`src/lib/og-url.ts`) in front, or they 404 under `/dogimg`.
+
 ## Checks
 
 ```bash
@@ -28,6 +40,7 @@ npm test          # node --test, no build step
 npm run lint
 npm run typecheck
 npm run build
+npm run build:site  # the page alone, exported to out/
 ```
 
 ## What the code doesn't tell you

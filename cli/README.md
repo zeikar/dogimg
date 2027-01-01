@@ -1,6 +1,6 @@
 # dogimg
 
-Save the Open Graph card [DOGimg](https://dogimg.vercel.app) draws for any URL
+Save the Open Graph card [DOGimg](https://zeikar.dev/dogimg/) draws for any URL
 as a 1200x630 PNG: the page's title, its icon, its color.
 
 ```bash

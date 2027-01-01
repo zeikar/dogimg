@@ -1,7 +1,7 @@
 import React from "react";
 import Image from "next/image";
 import { rgbToHsl } from "@/lib/color.js";
-import { FALLBACK_HEADER, getOgImagePath } from "@/lib/og-url";
+import { FALLBACK_HEADER, getPreviewUrl } from "@/lib/og-url";
 
 interface PreviewImageProps {
   url: string;
@@ -50,7 +50,7 @@ function followAccent(image: HTMLImageElement) {
 }
 
 const PreviewImage: React.FC<PreviewImageProps> = ({ url, attempt, isExample, onShown }) => {
-  const src = getOgImagePath(url);
+  const src = getPreviewUrl(url);
   // Starts out showing the first card, so it is part of the server-rendered
   // page instead of arriving after hydration. That one didn't come through the
   // fetch below, so it goes through it once, unannounced: the image is in the
@@ -152,6 +152,9 @@ const PreviewImage: React.FC<PreviewImageProps> = ({ url, attempt, isExample, on
           alt={`Open Graph card generated for ${describeUrl(displayed.url)}`}
           fill
           unoptimized
+          // The canvas above may only read a card from another origin if it was
+          // requested this way.
+          crossOrigin="anonymous"
           loading="eager"
           fetchPriority="high"
           className={`object-cover transition-opacity duration-300 ${
