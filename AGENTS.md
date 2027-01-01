@@ -27,7 +27,8 @@ Pages Router).
 A push to `master` ships both halves. CI exports the page (`build:site`) to
 GitHub Pages at `https://zeikar.dev/dogimg/`, and Vercel builds the API at
 `https://dogimg.vercel.app/api/og`. That API address sits in other people's
-`og:image` tags, so it must not move or redirect.
+`og:image` tags, so it must not move or redirect. `vercel.json` sends only the
+old home page, on that host alone, to the new one.
 
 A copy on someone's own Vercel serves the page and the API from one origin, so
 both builds have to work. Files from `public/` need `BASE_PATH`

@@ -1,5 +1,18 @@
 {
   "github": {
     "silent": true
-  }
+  },
+  "redirects": [
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "dogimg.vercel.app"
+        }
+      ],
+      "destination": "https://zeikar.dev/dogimg/",
+      "permanent": true
+    }
+  ]
 }
