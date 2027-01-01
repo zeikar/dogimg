@@ -5,10 +5,12 @@ import { getSiteMetaDataFromHTML } from "@/lib/parser";
 import { resolveRenderableFavicon } from "@/lib/favicon";
 import { InvalidTargetUrlError, normalizeTargetUrl } from "@/lib/target-url";
 import {
+  ZERO_WIDTH_SPACE,
+  breakLongWords,
   getCardPalette,
   getHostnameLabel,
   getMonogram,
-  getTitleFontSize,
+  getTitleLayout,
   shortenString,
   stripSiteName,
 } from "@/lib/og-card";
@@ -45,35 +47,75 @@ interface OgCardProps {
 
 // Korean may break between any two syllables by default, which splits words
 // mid-way ("백/과사전"). keep-all wraps at spaces, the way Korean is typeset.
-// Everything else keeps break-word so an unbroken token can't overflow.
+// Not for Korean written without spaces, which would run off the card, nor for
+// text with a zero-width space, after which Satori misplaces every word. Never
+// break-word: see breakLongWords.
 function getWordBreak(text: string) {
-  return /[\uac00-\ud7af]/.test(text) ? "keep-all" : "break-word";
+  return /[\uac00-\ud7af]/.test(text) &&
+    !/[\uac00-\ud7af]{11}/.test(text) &&
+    !text.includes(ZERO_WIDTH_SPACE)
+    ? "keep-all"
+    : "normal";
 }
 
-const ICON_TILE_STYLE = {
-  display: "flex",
-  width: "72px",
-  height: "72px",
-  borderRadius: "16px",
-  marginRight: "20px",
-  overflow: "hidden",
-  background: "#ffffff",
-  border: "1px solid rgba(0, 0, 0, 0.08)",
-} as const;
+// Link previews are shown about 300px wide, a quarter of the size drawn here.
+// Anything under 32px is a smudge by then.
+const ICON_SIZE = 116;
+// What the icon and the gap after it leave of a line.
+const LABEL_WIDTH = 930;
+const DESCRIPTION_SIZE = 36;
 
-function OgCard({
-  siteName,
-  hostnameLabel,
-  title,
-  description,
-  favicon,
-  palette,
-}: OgCardProps) {
-  // Most sites omit og:site_name, in which case site_name is already the
-  // hostname — showing it twice just wastes the header.
+function SiteIcon({ favicon, hostnameLabel, palette }: OgCardProps) {
+  const box = {
+    display: "flex",
+    flexShrink: 0,
+    width: `${ICON_SIZE}px`,
+    height: `${ICON_SIZE}px`,
+    borderRadius: "26px",
+    overflow: "hidden",
+  } as const;
+
+  return favicon ? (
+    <div style={box}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        width={ICON_SIZE}
+        height={ICON_SIZE}
+        alt=""
+        src={favicon}
+        style={{ width: "100%", height: "100%" }}
+      />
+    </div>
+  ) : (
+    <div
+      style={{
+        ...box,
+        alignItems: "center",
+        justifyContent: "center",
+        fontSize: "52px",
+        fontWeight: 700,
+        color: "#ffffff",
+        background: palette.accent,
+      }}
+    >
+      {getMonogram(hostnameLabel)}
+    </div>
+  );
+}
+
+function OgCard(props: OgCardProps) {
+  const { siteName, hostnameLabel, title, description, palette } = props;
+  // A home page is often titled with the site's name, and most sites omit
+  // og:site_name, in which case siteName is already the hostname. Either way
+  // the header has one thing left to say, not two.
+  const label = siteName === title ? hostnameLabel : siteName;
   const showHostname =
-    Boolean(siteName) &&
-    siteName.toLowerCase().replace(/^www\./, "") !== hostnameLabel.toLowerCase();
+    label.toLowerCase().replace(/^www\./, "") !== hostnameLabel.toLowerCase();
+  const labelSize = label.length > 16 ? 38 : 46;
+  const labelText = breakLongWords(label, labelSize, LABEL_WIDTH);
+  const { fontSize, balance } = getTitleLayout(title);
+  const titleText = breakLongWords(title, fontSize);
+  const descriptionText = breakLongWords(description, DESCRIPTION_SIZE);
 
   return (
     <div
@@ -86,52 +128,41 @@ function OgCard({
         justifyContent: "space-between",
         width: "100%",
         height: "100%",
-        padding: "64px 72px 72px",
+        padding: "56px 60px 56px 68px",
         fontFamily: FONT_STACK,
         color: palette.ink,
-        backgroundColor: "#ffffff",
-        // Both glows hug the right edge, clear of where the left-aligned text starts.
-        backgroundImage:
-          `radial-gradient(circle at right top, ${palette.accentGlow} 0%, rgba(255, 255, 255, 0) 58%), ` +
-          `radial-gradient(circle at right bottom, ${palette.accentAltGlow} 0%, rgba(255, 255, 255, 0) 42%)`,
+        backgroundColor: palette.surface,
+        backgroundImage: palette.glow,
       }}
     >
       <div style={{ display: "flex", alignItems: "center" }}>
-        {favicon ? (
-          <div style={ICON_TILE_STYLE}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              width="72"
-              height="72"
-              alt=""
-              src={favicon}
-              style={{ width: "100%", height: "100%" }}
-            />
-          </div>
-        ) : (
-          <div
-            style={{
-              ...ICON_TILE_STYLE,
-              alignItems: "center",
-              justifyContent: "center",
-              fontSize: "32px",
-              fontWeight: 700,
-              color: "#ffffff",
-              background: palette.accent,
-              border: "none",
-            }}
-          >
-            {getMonogram(hostnameLabel)}
-          </div>
-        )}
+        <SiteIcon {...props} />
         {siteName ? (
-          <div style={{ display: "flex", flexDirection: "column" }}>
-            <div style={{ fontSize: "34px", fontWeight: 700, lineHeight: 1.15 }}>
-              {siteName}
+          <div
+            style={{ display: "flex", flexDirection: "column", flex: 1, marginLeft: "26px" }}
+          >
+            <div
+              style={{
+                display: "block",
+                lineClamp: showHostname ? 1 : 2,
+                fontSize: `${labelSize}px`,
+                fontWeight: 700,
+                lineHeight: 1.15,
+                wordBreak: getWordBreak(labelText),
+              }}
+            >
+              {labelText}
             </div>
             {showHostname ? (
               <div
-                style={{ fontSize: "24px", lineHeight: 1.3, color: palette.muted }}
+                style={{
+                  display: "block",
+                  lineClamp: 1,
+                  fontSize: "32px",
+                  lineHeight: 1.3,
+                  color: palette.muted,
+                  wordBreak: "break-all",
+                }}
               >
                 {hostnameLabel}
               </div>
@@ -144,28 +175,29 @@ function OgCard({
           style={{
             display: "block",
             lineClamp: 3,
-            fontSize: `${getTitleFontSize(title)}px`,
+            fontSize: `${fontSize}px`,
             fontWeight: 700,
-            lineHeight: 1.12,
-            letterSpacing: "-0.02em",
-            wordBreak: getWordBreak(title),
+            lineHeight: 1.1,
+            letterSpacing: "-0.025em",
+            wordBreak: getWordBreak(titleText),
+            ...(balance ? { textWrap: "balance" } : {}),
           }}
         >
-          {title}
+          {titleText}
         </div>
         {description ? (
           <div
             style={{
               display: "block",
-              lineClamp: 3,
-              marginTop: "24px",
-              fontSize: "30px",
-              lineHeight: 1.4,
+              lineClamp: 2,
+              marginTop: "18px",
+              fontSize: `${DESCRIPTION_SIZE}px`,
+              lineHeight: 1.35,
               color: palette.muted,
-              wordBreak: getWordBreak(description),
+              wordBreak: getWordBreak(descriptionText),
             }}
           >
-            {description}
+            {descriptionText}
           </div>
         ) : null}
       </div>
@@ -235,7 +267,7 @@ export async function GET(req: NextRequest) {
     const description = shortenString(metaData.description, 180);
     const [favicon, fonts] = await Promise.all([
       resolveRenderableFavicon(metaData.favicon, url),
-      loadCardFonts(siteName + title + description),
+      loadCardFonts(siteName + hostnameLabel + title + description),
     ]);
     const palette = getCardPalette(metaData.color, hostnameLabel, favicon.color);
 

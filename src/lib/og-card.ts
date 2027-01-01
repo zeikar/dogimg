@@ -7,15 +7,28 @@ type Hsl = { h: number; s: number; l: number };
 // lightness below; a bare `hash % 360` lands on muddy olives and browns.
 const FALLBACK_HUES = [4, 24, 40, 150, 172, 192, 210, 228, 250, 268, 292, 332];
 
-// Title tiers: the widest size whose worst case still fits the line budget.
+// The largest size whose line budget the title keeps is the one used.
 const TITLE_SIZES = [
-  { maxLength: 24, fontSize: 88 },
-  { maxLength: 44, fontSize: 72 },
+  { fontSize: 132, lines: 1 },
+  { fontSize: 100, lines: 2 },
+  { fontSize: 80, lines: 2 },
+  { fontSize: 66, lines: 2 },
 ];
 const TITLE_MIN_SIZE = 60;
+// The card's width inside its padding, and how much of a line to count on, as
+// the estimate of a text's width misses by a few percent.
+const LINE_WIDTH = 1072;
+const ESTIMATE_MARGIN = 0.95;
 
-const WIDE_CHARACTERS =
-  /[\u1100-\u11ff\u2e80-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uffef]/g;
+// How much of the glow is left at each step from its corner outward. A plain
+// fade to transparent shows an edge where it stops.
+const GLOW_STEPS = [0.6, 0.48, 0.3, 0.14, 0.036, 0];
+const GLOW_REACH = 85;
+
+// Chinese and Japanese may break between any two characters. Korean may not:
+// the card sets it with keep-all.
+const TOKENS =
+  /[\u2e80-\u312f\u3190-\u9fff\uf900-\ufaff\uff00-\uffef]|[^\s\u2e80-\u312f\u3190-\u9fff\uf900-\ufaff\uff00-\uffef]+|\s+/g;
 
 export function shortenString(str: string, maxLength: number) {
   if (!str) {
@@ -124,12 +137,83 @@ export function getMonogram(label: string) {
   return cleaned.slice(0, 2) || "OG";
 }
 
-// CJK glyphs are about twice as wide as Latin ones, so a title's character
-// count alone would put a Korean headline in a tier it overflows.
-export function getTitleFontSize(title: string) {
-  const length = title.length + (title.match(WIDE_CHARACTERS)?.length ?? 0);
-  const tier = TITLE_SIZES.find(({ maxLength }) => length <= maxLength);
-  return tier ? tier.fontSize : TITLE_MIN_SIZE;
+// In ems, after Noto Sans Bold's own widths.
+function getCharacterWidth(character: string) {
+  if (/[\sijlI.,:;'!|()-]/.test(character)) {
+    return 0.3;
+  }
+  if (/[cfrstz]/.test(character)) {
+    return 0.5;
+  }
+  if (/[a-z0-9]/.test(character)) {
+    return /[mw]/.test(character) ? 0.97 : 0.62;
+  }
+  return /[A-LN-VX-Z]/.test(character) ? 0.75 : 1;
+}
+
+export const ZERO_WIDTH_SPACE = String.fromCodePoint(0x200b);
+
+function getTextWidth(text: string) {
+  return [...text].reduce((sum, character) => sum + getCharacterWidth(character), 0);
+}
+
+const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+
+// Gives a word wider than its line places to break. "word-break: break-word"
+// would do that too, but Satori never returns from it when a single character,
+// which can carry any number of marks, is wider than the line.
+export function breakLongWords(text: string, fontSize: number, lineWidth = LINE_WIDTH) {
+  const limit = (lineWidth * ESTIMATE_MARGIN) / fontSize;
+
+  return text.replace(TOKENS, (token) => {
+    let broken = "";
+    let used = 0;
+    for (const { segment } of graphemes.segment(token)) {
+      const width = getTextWidth(segment);
+      if (used > 0 && used + width > limit) {
+        broken += ZERO_WIDTH_SPACE;
+        used = 0;
+      }
+      broken += segment;
+      used += width;
+    }
+    return broken;
+  });
+}
+
+// Infinity when a single word is wider than the line and would be split.
+function countLines(tokenWidths: number[], fontSize: number) {
+  const limit = (LINE_WIDTH * ESTIMATE_MARGIN) / fontSize;
+  let lines = 1;
+  let used = 0;
+
+  for (const width of tokenWidths) {
+    if (width > limit) {
+      return Infinity;
+    }
+    if (used + width > limit) {
+      lines += 1;
+      used = 0;
+    }
+    used += width;
+  }
+
+  return lines;
+}
+
+export function getTitleLayout(title: string) {
+  // The pieces the title may break between.
+  const widths = (title.match(TOKENS) ?? []).map(getTextWidth);
+  const total = widths.reduce((sum, width) => sum + width, 0);
+  const fit = TITLE_SIZES.find(
+    ({ fontSize, lines }) => countLines(widths, fontSize) <= lines
+  );
+  return {
+    fontSize: fit?.fontSize ?? TITLE_MIN_SIZE,
+    // Evens out two lines. Satori narrows the box to do it, which cuts a title
+    // of three lines short, and gets a word wider than half the title wrong.
+    balance: Boolean(fit) && Math.max(0, ...widths) < total * 0.45,
+  };
 }
 
 // Every color on the card comes from one hue. A site's theme-color supplies it
@@ -148,22 +232,23 @@ export function getCardPalette(
   const base = source
     ? clampToAccentRange(rgbToHsl(source))
     : { h: pickFallbackHue(seed), s: 0.74, l: 0.56 };
-  // The second glow is a neighboring hue. Warm hues turn toward red because
-  // the other way lands in yellow-green, the one band that looks sickly next
-  // to everything.
-  const alt = { ...base, h: (base.h + (base.h < 90 ? 330 : 30)) % 360 };
+  const glow = GLOW_STEPS.map(
+    (alpha, step) =>
+      `${hslToCss(base, alpha)} ${(GLOW_REACH * step) / (GLOW_STEPS.length - 1)}%`
+  );
 
   return {
     accent: hslToCss(base),
-    accentGlow: hslToCss(base, 0.5),
-    accentAltGlow: hslToCss(alt, 0.32),
+    glow: `radial-gradient(circle at right top, ${glow.join(", ")})`,
+    // Tinted rather than white, so the card has an edge on a white chat.
+    surface: hslToCss({ h: base.h, s: 0.72, l: 0.945 }),
     ink: hslToCss({ h: base.h, s: 0.35, l: 0.1 }),
-    muted: hslToCss({ h: base.h, s: 0.12, l: 0.38 }),
+    muted: hslToCss({ h: base.h, s: 0.18, l: 0.31 }),
   };
 }
 
 // A navy or a pastel keeps its hue but is pulled to where it works as an
-// accent on a white card.
+// accent on a pale card.
 function clampToAccentRange({ h, s, l }: Hsl) {
   return {
     h,

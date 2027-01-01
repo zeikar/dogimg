@@ -1,8 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  breakLongWords,
   getCardPalette,
-  getTitleFontSize,
+  getTitleLayout,
   shortenString,
   stripSiteName,
 } from "../src/lib/og-card.ts";
@@ -103,18 +104,33 @@ test("picks a stable accent per hostname when a page declares none", () => {
   assert.ok(accents.size > 1);
 });
 
+const titleSize = (title) => getTitleLayout(title).fontSize;
+
 test("steps the title size down as the title gets longer", () => {
-  assert.equal(getTitleFontSize("YouTube"), 88);
-  assert.equal(getTitleFontSize("Next.js by Vercel - The React Framework"), 72);
-  assert.equal(
-    getTitleFontSize("GitHub · Change is constant. GitHub keeps you ahead."),
-    60
-  );
+  assert.equal(titleSize("YouTube"), 132);
+  assert.equal(titleSize("Singular Gadget Lab"), 100);
+  assert.equal(titleSize("Next.js by Vercel - The React Framework"), 80);
+  assert.equal(titleSize("GitHub · Change is constant. GitHub keeps you ahead."), 66);
+  assert.equal(titleSize("BBC News - Breaking news, video and the latest top stories from..."), 60);
 });
 
-test("counts CJK characters double when sizing the title", () => {
-  // 13 characters, but as wide as 26 Latin ones: too long for the top tier.
-  assert.equal(getTitleFontSize("가나다라마바사아자차카타파"), 72);
+test("sizes a title by the width of its letters, not their number", () => {
+  assert.equal(titleSize("release notes"), 132);
+  assert.equal(titleSize("RELEASE NOTES"), 100);
+  // Two lines in lower case, three in capitals.
+  const title = "management communication workshop for women";
+  assert.equal(getTitleLayout(title).balance, true);
+  assert.equal(getTitleLayout(`${title} managers`.toUpperCase()).balance, false);
+});
+
+test("never picks a size that would split a word", () => {
+  assert.equal(titleSize("internationalization"), 80);
+  assert.equal(titleSize("가나다라마바사아자차카타파"), 66);
+  // Balancing would narrow the lines below the longest word.
+  assert.equal(getTitleLayout("Understanding Internationalization").balance, false);
+  assert.equal(getTitleLayout("How we cut our build time in half").balance, true);
+  // Japanese breaks anywhere, so the same length can stay large.
+  assert.equal(titleSize("これはとても長い見出しです"), 100);
 });
 
 test("drops the site name from either end of a title", () => {
@@ -212,4 +228,18 @@ test("handles a title padded with a huge run of whitespace in linear time", () =
   const start = performance.now();
   assert.equal(stripSiteName(title, "Acme", "acme.io"), "Pricing plans");
   assert.ok(performance.now() - start < 500);
+});
+
+test("breaks only the words that are wider than a line", () => {
+  const breakAt = String.fromCodePoint(0x200b);
+  const title = "Supercalifragilistic words, 日本語の見出し and 한국어 제목";
+  assert.equal(breakLongWords(title, 60), title);
+
+  const pieces = breakLongWords(`See ${"W".repeat(60)}`, 60).split(breakAt);
+  assert.equal(pieces.join(""), `See ${"W".repeat(60)}`);
+  assert.ok(pieces.length >= 4 && pieces.every((piece) => piece.length <= 20));
+
+  // A character is never cut from its marks, however wide they make it.
+  const stacked = "க" + "ௌ".repeat(60);
+  assert.equal(breakLongWords(stacked, 60), stacked);
 });

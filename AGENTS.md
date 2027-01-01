@@ -50,9 +50,18 @@ npm run build:site  # the page alone, exported to out/
   target, its favicon, wherever a redirect lands. Request it through
   `fetchPublicUrl`, never a bare `fetch`: its dispatcher refuses private
   addresses as each connection opens, the only point where a DNS answer or a
-  redirect hop can be checked. Favicon bytes are hostile too; the
-  PNG reader in `icon-color.ts` bounds dimensions, chunk count and inflated
-  size on purpose.
+  redirect hop can be checked. Favicon bytes are hostile too: a 230KB PNG can
+  take 800MB to draw, so `favicon.ts` checks the pixel size a file declares, and
+  the PNG reader in `icon-color.ts` bounds dimensions, chunk count and inflated
+  size.
+- **`@vercel/og` fails quietly.** It draws nothing for a WebP, or for a `var()`
+  without a fallback in an SVG, and reports no error, so `icon-mime.js` has to
+  refuse them. With `word-break: keep-all` it may also start a line with a
+  Korean sentence's period; joining them with U+2060 only spreads the letters
+  apart.
+- **Never set `word-break: break-word` on text from a page.** Satori loops
+  forever when one character is wider than its line, and a character can carry
+  any number of combining marks. `breakLongWords` (`og-card.ts`) does the job.
 - **Passing tests are not enough for the route.** Verify changes under
   `src/app/api/og` with `npm run build && npx next start -p 3100` and real
   requests, and read the build output unfiltered. A missing runtime API once

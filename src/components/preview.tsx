@@ -45,7 +45,8 @@ function followAccent(image: HTMLImageElement) {
   // The short way around the wheel, so blue to red doesn't pass through green.
   const next = current + ((((hue - current) % 360) + 540) % 360) - 180;
   root.style.setProperty("--hue", String(next));
-  // The second glow sits 30 degrees away, on the side the cards use.
+  // The second glow is a neighboring hue. Warm hues turn toward red because the
+  // other way lands in yellow-green, which looks sickly next to everything.
   root.style.setProperty("--hue-alt", String(next + (hue < 90 ? -30 : 30)));
 }
 
