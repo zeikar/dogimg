@@ -83,7 +83,7 @@ export function ApiReference() {
 
           <h3 className="mt-8 text-lg font-bold tracking-tight">From the command line</h3>
           <pre className="mt-3 overflow-x-auto rounded-xl bg-ink p-4 font-mono text-sm leading-relaxed text-white/90">
-            <code>{`curl "${API_URL}/api/og?url=https://github.com" \\\n  --output og.png`}</code>
+            <code>{`curl "${API_URL}/api/og?url=https://github.com" \\\n  --output og.png\n\n# or with Node.js 22 or later\nnpx dogimg https://github.com -o og.png`}</code>
           </pre>
         </div>
 
@@ -133,7 +133,7 @@ export const FAQ_ITEMS = [
   {
     question: "Is it free? Do I need an API key?",
     answer:
-      "It is free, open source under the MIT license, and needs no key. If you would rather not depend on this instance, deploy your own copy from the GitHub repository.",
+      "It is free, open source under the MIT license, and needs no key. dogimg.vercel.app is a shared instance with no uptime guarantee, so if you would rather not depend on it, deploy your own copy from the GitHub repository.",
   },
   {
     question: "Does a generated image help SEO?",
